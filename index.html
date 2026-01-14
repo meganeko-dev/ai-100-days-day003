@@ -1,0 +1,613 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>16連打チャレンジ（名人リスペクト）</title>
+  <style>
+    :root{
+      --bg:#0b1220;
+      --card:#111b31;
+      --text:#e9eefc;
+      --muted:#a9b3d2;
+      --accent:#5eead4;
+    }
+    *{ box-sizing:border-box; }
+    body{
+      margin:0;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Hiragino Sans", "Noto Sans JP", sans-serif;
+      background: radial-gradient(900px 600px at 50% -10%, #1b2a52 0%, var(--bg) 55%);
+      color:var(--text);
+      min-height:100svh;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      padding:16px;
+    }
+    .wrap{ width:min(720px, 100%); display:grid; gap:12px; }
+    .card{
+      background: color-mix(in srgb, var(--card) 92%, black 8%);
+      border:1px solid color-mix(in srgb, var(--card) 70%, white 30%);
+      border-radius:18px;
+      padding:16px;
+      box-shadow: 0 20px 40px rgba(0,0,0,.35);
+    }
+    h1{ margin:0; font-size: clamp(18px, 4vw, 24px); letter-spacing:.02em; }
+    .sub{ margin:6px 0 0; color:var(--muted); font-size:13px; line-height:1.5; }
+
+    .stats{
+      display:grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap:10px;
+      margin-top:12px;
+    }
+    .stat{
+      background: rgba(255,255,255,.04);
+      border:1px solid rgba(255,255,255,.08);
+      border-radius:14px;
+      padding:12px;
+    }
+    .label{
+      color:var(--muted);
+      font-size:12px;
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:10px;
+      white-space:nowrap;
+    }
+    .value{
+      font-size: clamp(20px, 6vw, 28px);
+      font-weight:800;
+      margin-top:4px;
+      letter-spacing:.02em;
+    }
+    .value small{ font-size:.55em; color:var(--muted); font-weight:600; }
+
+    /* メーター */
+    .meter-wrap{ margin-top:10px; display:grid; gap:8px; }
+    .meter{
+      width:100%;
+      height:14px;
+      border-radius:999px;
+      background: rgba(255,255,255,.08);
+      border:1px solid rgba(255,255,255,.12);
+      overflow:hidden;
+      position:relative;
+    }
+    .meter .fill{
+      height:100%;
+      width:0%;
+      background: linear-gradient(90deg, rgba(94,234,212,.35), rgba(94,234,212,.9));
+      border-radius:999px;
+      transition: width .08s linear;
+    }
+    .meter .tick{ position:absolute; top:0; bottom:0; width:2px; background: rgba(255,255,255,.18); }
+    .meter .tick.t100{ left:calc(100% - 1px); }
+    .meter-note{ font-size:12px; color:var(--muted); line-height:1.4; }
+
+    .arena{ display:grid; gap:12px; align-items:stretch; }
+
+    /* TAPエリア */
+    .tap-wrap{ position:relative; }
+    .tap-btn{
+      width:100%;
+      height: min(52svh, 380px);
+      border-radius:22px;
+      border:1px solid rgba(255,255,255,.12);
+      background:
+        radial-gradient(500px 320px at 50% 20%, rgba(94,234,212,.35) 0%, rgba(94,234,212,.0) 55%),
+        linear-gradient(180deg, rgba(255,255,255,.08), rgba(0,0,0,.12));
+      color:var(--text);
+      font-size: clamp(22px, 6vw, 34px);
+      font-weight:900;
+      letter-spacing:.03em;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      user-select:none;
+      -webkit-user-select:none;
+      touch-action: manipulation;
+      cursor:pointer;
+      position:relative;
+      overflow:hidden;
+    }
+    .tap-btn:active{ transform: translateY(1px); filter: brightness(1.05); }
+    .pill{
+      position:absolute;
+      inset:auto auto 18px 18px;
+      font-size:12px;
+      color:var(--muted);
+      background: rgba(0,0,0,.22);
+      border:1px solid rgba(255,255,255,.12);
+      padding:6px 10px;
+      border-radius:999px;
+    }
+
+    /* スタート/カウント（TAP上にだけ出す） */
+    .start-layer{
+      position:absolute;
+      inset:0;
+      display:grid;
+      place-items:center;
+      padding:18px;
+      border-radius:22px;
+      background: rgba(0,0,0,.28);
+      backdrop-filter: blur(2px);
+      border:1px solid rgba(255,255,255,.10);
+      opacity:0;
+      pointer-events:none;
+      transition: opacity .15s ease;
+    }
+    .start-layer.show{ opacity:1; pointer-events:auto; }
+    .panel{
+      width:min(440px, 90%);
+      background: rgba(17,27,49,.86);
+      border:1px solid rgba(255,255,255,.12);
+      border-radius:18px;
+      padding:16px;
+      text-align:center;
+      box-shadow: 0 14px 28px rgba(0,0,0,.35);
+    }
+    .panel-title{ font-weight:900; font-size:18px; margin:0 0 8px; }
+    .panel-sub{ margin:0 0 12px; color:var(--muted); font-size:13px; line-height:1.5; }
+    .big-count{ font-size:54px; font-weight:1000; letter-spacing:.04em; margin:6px 0 10px; }
+
+    /* 終了後のレイアウト（指定の縦並び） */
+    .end-layer{
+      position:absolute;
+      inset:0;
+      display:grid;
+      place-items:center;
+      padding:18px;
+      border-radius:22px;
+      background: rgba(0,0,0,.65);
+      backdrop-filter: blur(2px);
+      border:1px solid rgba(255,255,255,.50);
+      opacity:0;
+      pointer-events:none;
+      transition: opacity .15s ease;
+    }
+    .end-layer.show{ opacity:1; pointer-events:auto; }
+
+    .end-box{
+      width:min(560px, 92%);
+      background: rgba(0,0,0,.88);
+      border:1px solid rgba(255,255,255,.12);
+      border-radius:18px;
+      padding:16px 14px;
+      box-shadow: 0 16px 30px rgba(0,0,0,.55);
+      text-align:center;
+    }
+    .end-main{
+      margin:0 0 6px;
+      font-size: clamp(22px, 6.5vw, 36px);
+      font-weight:1000;
+      letter-spacing:.03em;
+      text-shadow: 0 2px 14px rgba(0,0,0,.75);
+    }
+    .end-sub{
+      margin:0 0 14px;
+      font-size: clamp(13px, 3.8vw, 16px);
+      line-height:1.6;
+      /* color: var(--text); */
+      color: rgba(233,238,252,.92); /* 少しだけ柔らかく */
+      text-shadow: 0 2px 12px rgba(0,0,0,.70);
+    }
+    .end-divider{
+      height:1px;
+      background: rgba(255,255,255,.12);
+      margin: 14px 0;
+    }
+    .end-h{
+      margin:0 0 6px;
+      font-size: 16px;
+      font-weight: 900;
+      letter-spacing:.02em;
+    }
+    .end-p{
+      margin:0 0 12px;
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.5;
+    }
+
+    /* 進捗チャージ付きボタン（終了画面用） */
+    .charge-btn{
+      position:relative;
+      width:100%;
+      border-radius:14px;
+      padding:12px 14px;
+      font-weight: 1000;
+      font-size:16px;
+      border:1px solid color-mix(in srgb, var(--accent) 60%, white 40%);
+      background: rgba(255,255,255,.06);
+      color: var(--text);
+      cursor:pointer;
+      overflow:hidden;
+    }
+    .charge-btn .fill{
+      position:absolute;
+      inset:0;
+      width: var(--p, 0%);
+      background: color-mix(in srgb, var(--accent) 22%, rgba(255,255,255,.06));
+      border-right: 1px solid rgba(255,255,255,.16);
+      transition: width .05s linear;
+      pointer-events:none;
+    }
+    .charge-btn .txt{ position:relative; z-index:1; }
+    .charge-btn[disabled]{
+      cursor: default;
+      filter: saturate(.7);
+      opacity: .94;
+    }
+    .charge-btn[disabled] .txt{
+      color: color-mix(in srgb, var(--muted) 70%, var(--text) 30%);
+    }
+
+    /* メタ情報（小さく） */
+    .end-meta{
+      margin-top:12px;
+      color: var(--muted);
+      font-size: 13px;
+      display:flex;
+      flex-wrap:wrap;
+      gap:8px 12px;
+      justify-content:center;
+    }
+    .badge{
+      display:inline-flex;
+      align-items:center;
+      gap:6px;
+      padding:6px 10px;
+      border-radius:999px;
+      border:1px solid rgba(255,255,255,.12);
+      background: rgba(255,255,255,.06);
+    }
+
+    @media (max-width:520px){
+      .stats{ grid-template-columns: 1fr; }
+      .tap-btn{ height: min(56svh, 420px); }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card">
+      <h1>16連打チャレンジ（名人リスペクト）</h1>
+      <p class="sub">5秒間ひたすら連打！ 16CPS=100%のゲージで“名人度”を可視化。</p>
+
+      <div class="stats">
+        <div class="stat">
+          <div class="label">残り時間</div>
+          <div class="value" id="timeLeft">5.0 <small>s</small></div>
+        </div>
+        <div class="stat">
+          <div class="label">連打数</div>
+          <div class="value" id="count">0</div>
+        </div>
+        <div class="stat">
+          <div class="label">名人度 <span id="ratePct" class="muted">0%</span></div>
+          <div class="value" id="cps">0.0 <small>CPS</small></div>
+          <div class="meter-wrap">
+            <div class="meter">
+              <div class="fill" id="meterFill" style="width:0%"></div>
+              <div class="tick t100" title="16CPS（100%）"></div>
+            </div>
+            <div class="meter-note">基準：16 CPS = 100%</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card arena">
+      <div class="tap-wrap">
+        <button class="tap-btn" id="tapBtn" aria-label="連打ボタン">
+          TAP!!
+          <span class="pill" id="statusPill">準備中</span>
+        </button>
+
+        <!-- スタート/カウント -->
+        <div class="start-layer show" id="startLayer">
+          <div class="panel">
+            <p class="panel-title" id="startTitle">スタート</p>
+            <p class="panel-sub" id="startSub">ボタンを押すと3カウント後に開始。開始した瞬間から連打！</p>
+            <div class="big-count" id="countdown" style="display:none;">3</div>
+            <button class="charge-btn" id="startBtn" style="--p:0%">
+              <span class="fill" style="width:0%"></span>
+              <span class="txt" id="startBtnText">スタート</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- 終了後：指定の縦並びレイアウト -->
+        <div class="end-layer" id="endLayer">
+          <div class="end-box">
+            <p class="end-main" id="endMain">---</p>
+            <p class="end-sub" id="endSub">---</p>
+
+            <div class="end-divider"></div>
+
+            <p class="end-h">もう1回やる？</p>
+            <p class="end-p">1秒チャージ後に押せます。今度こそ16連打！</p>
+
+            <button class="charge-btn" id="retryBtn" disabled style="--p:0%">
+              <span class="fill" id="retryFill" style="width:0%"></span>
+              <span class="txt">もう1回やる</span>
+            </button>
+
+            <div class="end-meta">
+              <span class="badge" id="metaCount">0回</span>
+              <span class="badge" id="metaCps">0.0 CPS</span>
+              <span class="badge" id="metaPct">0%</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <p class="sub" style="margin:0">
+        ※これはオマージュ企画です。特定の個人や団体と公式な関係はありません。
+      </p>
+    </div>
+  </div>
+
+  <script>
+    // ===== 設定 =====
+    const DURATION_MS = 5_000;      // 5秒
+    const BASE_CPS = 16;            // 16CPS=100%
+    const COUNTDOWN_SEC = 3;        // 3カウント
+    const RETRY_CHARGE_MS = 2000;   // 1秒チャージ
+
+    // ===== DOM =====
+    const tapBtn = document.getElementById("tapBtn");
+    const timeLeftEl = document.getElementById("timeLeft");
+    const countEl = document.getElementById("count");
+    const cpsEl = document.getElementById("cps");
+    const meterFill = document.getElementById("meterFill");
+    const ratePct = document.getElementById("ratePct");
+    const statusPill = document.getElementById("statusPill");
+
+    const startLayer = document.getElementById("startLayer");
+    const startBtn = document.getElementById("startBtn");
+    const startBtnText = document.getElementById("startBtnText");
+    const countdownEl = document.getElementById("countdown");
+
+    const endLayer = document.getElementById("endLayer");
+    const endMain = document.getElementById("endMain");
+    const endSub = document.getElementById("endSub");
+    const retryBtn = document.getElementById("retryBtn");
+    const retryFill = document.getElementById("retryFill");
+
+    const metaCount = document.getElementById("metaCount");
+    const metaCps = document.getElementById("metaCps");
+    const metaPct = document.getElementById("metaPct");
+
+    // ===== State =====
+    let phase = "idle"; // "idle" | "countdown" | "running" | "done"
+    let running = false;
+    let startAt = 0;
+    let rafId = 0;
+    let timerId = 0;
+    let count = 0;
+    let countdownTimer = 0;
+    let chargeRaf = 0;
+
+    function clamp(n, min, max){ return Math.max(min, Math.min(max, n)); }
+    function formatTime(ms){ return (ms / 1000).toFixed(1); }
+
+    function setMeter(cps){
+      const pctRaw = (cps / BASE_CPS) * 100;
+      const pctForBar = clamp(pctRaw, 0, 100);
+      meterFill.style.width = pctForBar.toFixed(1) + "%";
+      ratePct.textContent = Math.round(pctRaw) + "%";
+      return pctRaw;
+    }
+
+    function show(el, on){ el.classList.toggle("show", !!on); }
+
+    // CPS → メイン/サブ
+    function getRank(cps){
+      if (cps < 6)  return { main:"高橋名人が足りない", sub:"まだ本気を出していない…？まずはリズムを作るところから。" };
+      if (cps < 9)  return { main:"見習い名人", sub:"いいぞ。指が温まってきた。ここからが勝負だ。" };
+      if (cps < 12) return { main:"準名人", sub:"かなりやる。名人の背中が見え始めた。" };
+      if (cps < 15) return { main:"ニアリー高橋名人", sub:"ほぼ高橋名人。実は転生してた？" };
+      if (cps < 16.5) return { main:"高橋名人級（16連打圏内）", sub:"16の壁、突破間近。これ以上は“伝説”の領域だ。" };
+      if (cps < 18) return { main:"高橋名人超え疑惑", sub:"速すぎる。あなたの親指、プロ仕様。" };
+      return { main:"伝説の連打神", sub:"もはや凄い通り越して怖い" };
+    }
+
+    function resetToIdle(){
+      phase = "idle";
+      running = false;
+      count = 0;
+      startAt = 0;
+
+      cancelAnimationFrame(rafId);
+      cancelAnimationFrame(chargeRaf);
+      clearTimeout(timerId);
+      clearInterval(countdownTimer);
+
+      countEl.textContent = "0";
+      cpsEl.innerHTML = `0.0 <small>CPS</small>`;
+      timeLeftEl.innerHTML = `${(DURATION_MS/1000).toFixed(1)} <small>s</small>`;
+      setMeter(0);
+
+      statusPill.textContent = "スタンバイ";
+      tapBtn.disabled = true;
+
+      // 表示切替：開始画面のみ
+      show(startLayer, true);
+      endLayer.classList.remove("show");
+
+      countdownEl.style.display = "none";
+      startBtnText.textContent = "スタート";
+      startBtn.disabled = false;
+    }
+
+    function startCountdown(){
+      if(phase === "countdown" || phase === "running") return;
+
+      phase = "countdown";
+      tapBtn.disabled = true;
+      statusPill.textContent = "カウント中";
+
+      startBtn.disabled = true;
+      startBtnText.textContent = "開始中…";
+      countdownEl.style.display = "block";
+
+      let sec = COUNTDOWN_SEC;
+      countdownEl.textContent = String(sec);
+
+      clearInterval(countdownTimer);
+      countdownTimer = setInterval(() => {
+        sec--;
+        if(sec > 0){
+          countdownEl.textContent = String(sec);
+          if (navigator.vibrate) navigator.vibrate(20);
+          return;
+        }
+        clearInterval(countdownTimer);
+        countdownEl.textContent = "GO!";
+        if (navigator.vibrate) navigator.vibrate([30, 40, 30]);
+        setTimeout(() => startGame(), 120);
+      }, 1000);
+    }
+
+    function startGame(){
+      // 初期化してから開始
+      count = 0;
+      countEl.textContent = "0";
+      timeLeftEl.innerHTML = `${(DURATION_MS/1000).toFixed(1)} <small>s</small>`;
+      cpsEl.innerHTML = `0.0 <small>CPS</small>`;
+      setMeter(0);
+
+      phase = "running";
+      running = true;
+      startAt = Date.now();
+
+      // 画面切替：開始画面を消す、終了画面も消す
+      startLayer.classList.remove("show");
+      endLayer.classList.remove("show");
+
+      tapBtn.disabled = false;
+      statusPill.textContent = "連打中！";
+
+      rafId = requestAnimationFrame(tick);
+      timerId = setTimeout(endGame, DURATION_MS + 20);
+    }
+
+    function tick(){
+      if(!running) return;
+
+      const now = Date.now();
+      const left = DURATION_MS - (now - startAt);
+
+      if(left <= 0){
+        endGame();
+        return;
+      }
+
+      timeLeftEl.innerHTML = `${formatTime(left)} <small>s</small>`;
+
+      const elapsed = clamp(now - startAt, 1, DURATION_MS);
+      const cps = count / (elapsed / 1000);
+      cpsEl.innerHTML = `${cps.toFixed(1)} <small>CPS</small>`;
+      setMeter(cps);
+
+      rafId = requestAnimationFrame(tick);
+    }
+
+    function startRetryCharge(){
+      // 1秒チャージ → 有効化
+      cancelAnimationFrame(chargeRaf);
+      retryBtn.disabled = true;
+      retryBtn.style.setProperty("--p", "0%");
+      retryFill.style.width = "0%";
+
+      const t0 = performance.now();
+      const step = (t) => {
+        const r = clamp((t - t0) / RETRY_CHARGE_MS, 0, 1);
+        const pct = r * 100;
+        retryBtn.style.setProperty("--p", pct.toFixed(1) + "%");
+        retryFill.style.width = pct.toFixed(1) + "%";
+        if(r < 1){
+          chargeRaf = requestAnimationFrame(step);
+        }else{
+          retryBtn.disabled = false;
+        }
+      };
+      chargeRaf = requestAnimationFrame(step);
+    }
+
+    function endGame(){
+      if(!running) return;
+
+      running = false;
+      phase = "done";
+
+      cancelAnimationFrame(rafId);
+      clearTimeout(timerId);
+
+      const elapsed = clamp(Date.now() - startAt, 1, DURATION_MS);
+      const cps = count / (elapsed / 1000);
+
+      timeLeftEl.innerHTML = `0.0 <small>s</small>`;
+      cpsEl.innerHTML = `${cps.toFixed(1)} <small>CPS</small>`;
+      const pctRaw = setMeter(cps);
+
+      statusPill.textContent = "終了！";
+      tapBtn.disabled = true;
+
+      // 終了画面の内容を入れる（指定レイアウト）
+      const rank = getRank(cps);
+      endMain.textContent = rank.main;
+      endSub.textContent = rank.sub;
+
+      metaCount.textContent = `${count}回`;
+      metaCps.textContent = `${cps.toFixed(1)} CPS`;
+      metaPct.textContent = `${Math.round(pctRaw)}%`;
+
+      // 終了レイヤー表示（評価が見える）
+      endLayer.classList.add("show");
+
+      // チャージ開始
+      startRetryCharge();
+    }
+
+    function addCount(){
+      if(!running) return;
+      count++;
+      countEl.textContent = String(count);
+    }
+
+    // 連打（PC/スマホ）
+    tapBtn.addEventListener("click", addCount);
+    tapBtn.addEventListener("touchstart", (e) => {
+      e.preventDefault();
+      addCount();
+    }, { passive: false });
+
+    // スタート
+    startBtn.addEventListener("click", startCountdown);
+    startBtn.addEventListener("touchstart", (e) => {
+      e.preventDefault();
+      startCountdown();
+    }, { passive: false });
+
+    // もう1回やる
+    retryBtn.addEventListener("click", () => {
+      // ここで「開始画面に戻す」→また3カウント
+      resetToIdle();
+    });
+    retryBtn.addEventListener("touchstart", (e) => {
+      e.preventDefault();
+      resetToIdle();
+    }, { passive: false });
+
+    // 初期化
+    resetToIdle();
+  </script>
+</body>
+</html>
